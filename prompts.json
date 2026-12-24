@@ -1,0 +1,43 @@
+{
+  "description": "MLLM prompts and inference settings used for the Euclid DR1 strong-lens search in galaxy cluster fields.",
+  "prompts": {
+    "cutout_selection": {
+      "stage": "adaptive_cutout_selection",
+      "manuscript_section": "Section 2.2",
+      "model": "gpt-6.2-sol",
+      "settings": {
+        "input_image": "Anonymous 600x600 pixel overview of a 3 arcmin x 3 arcmin field",
+        "reasoning_effort": "high",
+        "output_format": "JSON with positive integer half_width and half_height in [1, 299] overview pixels, mapped back to the original VIS pixel grid"
+      },
+      "prompt": "Inspect this anonymous 600x600 overview of a 3 arcminute square galaxy-cluster field. Your job is region selection for a reader who will examine the native pixels for gravitationally lensed arcs or multiple images, including galaxy-, cluster-, or uncertain-scale lenses. Return exactly ONE rectangular crop of the central region, centered precisely on the geometric center (300,300). Decide its width and height from the apparent extent of the central galaxy or cluster core and nearby features based solely on this overview. Preserve local context, including compact galaxy-scale lenses in the core. Do not add any secondary, peripheral or off-center boxes, or expand to encompass unrelated structures elsewhere in the field. Do not use the whole field. Return half_width and half_height as positive integer distances in the 600-pixel overview. Only inspect the supplied overview. Return the two dimensions as JSON."
+    },
+    "initial_screening": {
+      "stage": "initial_mllm_screening",
+      "manuscript_section": "Section 3.1",
+      "model": "gpt-6.2-sol",
+      "settings": {
+        "input_image": "Anonymous H/Y/VIS colour composite or VIS greyscale cutout",
+        "reasoning_mode": "standard",
+        "reasoning_effort": "high",
+        "image_detail": "original",
+        "store": false,
+        "output_format": "Structured JSON",
+        "max_candidates": 5,
+        "coordinate_range": [0, 1000],
+        "score_range": [0, 100],
+        "field_summary_score": "Maximum candidate score (0 if no candidates)"
+      },
+      "prompt": "Independently examine the anonymous field for gravitationally lensed arcs or multiple images. Each field is supplied as a single H/Y/VIS color composite when available, or as a VIS grayscale image when the color composite is unavailable.\n\nWhen identifying and scoring candidates, check for three common sources of false positives.\n\n1. Edge-on disk galaxies. If a feature is thin and nearly straight, with little or no visible curvature, consider an edge-on disk galaxy before classifying it as a lensed arc.\n2. Spiral arms, rings, and tidal features. Check whether the ridge joins the galaxy disk, wraps around the nucleus, or bends into an S shape.\n3. Chance alignments. Similar colors or alignment alone are weak evidence. Look for a continuous ridge when linking knots into one arc, or matching internal features when identifying multiple images.\n\nReport up to five distinct candidates, ordered from highest to lowest lensing probability. You may report fewer than five, including zero. For each candidate, estimate the probability that the visible feature is a gravitationally lensed image, and express it as a whole-number percentage from 0% to 100%. Report its position and lens scale (galaxy, cluster, or uncertain). Describe the visible evidence for lensing in English, using no more than 100 words per candidate.\n\nPlace each candidate's coordinates at the approximate center of the visible arc or lensed image. Use coordinates from 0 to 1000 on each axis, with x increasing to the right and y downward. If several features appear to be images of the same background source, describe the specific observations supporting that interpretation. A single arc can have a high lensing probability based on its visible morphology, even if no counterimage is visible.\n\nFor the field summary, report the highest lensing probability assigned to any candidate. If there are no candidates, report 0% for the field. Keep the summary brief and include every candidate in the candidate list. If image coverage is inadequate, mention this in the summary. Base your assessment solely on the supplied image. Do not use tools or external information."
+    },
+    "agent_team_example": {
+      "stage": "agent_based_morphological_reassessment",
+      "manuscript_section": "Section 3.2",
+      "model": "gpt-6.2-astra",
+      "settings": {
+        "note": "Condensed example prompt illustrating the multi-agent inspection instructions. Supply unmarked cutouts and initial candidate positions in separate files to allow a blind search."
+      },
+      "prompt": "Lead three independent subagents in a search for strong gravitational lenses. All three must inspect every field using the same criteria. Split the list into three blocks. Have each subagent start with a different block and proceed in cyclic order.\n\nGive each subagent the following instructions. Search each unmarked field independently for lensed arcs and multiple images. Record your findings, including null results, before opening that field's candidate list. Do not consult screening scores, earlier descriptions or other subagents' assessments.\n\nInspect local cutouts at the native pixel scale around every initial candidate and every independent discovery. Adjust the centre, size and display brightness as needed to examine faint structures near bright galaxies.\n\nLook for tangential curvature around a plausible lens centre and for a continuous ridge connecting bright knots. For possible multiple images, compare the internal arrangement of knots and, where available, their colours. Check whether an apparent arc resolves into unrelated sources, shows the bulge and disc of an edge-on galaxy, winds into a spiral arm or ring, or connects to a nearby galaxy through a tidal tail or bridge.\n\nAs lead agent, wait for all three reports. Check the position and shape of each marked feature in the full field and in local cutouts. Resolve disagreements using the visible morphological evidence. You may retain a feature reported by only one subagent if the images support a lensing interpretation.\n\nReject features better explained by non-lensing phenomena. Classify retained features as credible when the lensing signatures are clear or pending when lensing remains plausible but difficult to distinguish from other explanations. Flag pending features for human inspection. Give a brief reason for each decision.\n\nTrace each retained arc along its ridge with a polyline and mark compact multiple images with points. Use the original cutout pixel grid, with the top-left pixel centred at (0.5, 0.5), x increasing to the right and y downwards."
+    }
+  }
+}
